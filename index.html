@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Букет пионов</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html,body{height:100%;margin:0;background:#000;overflow:hidden}
+body{display:flex;flex-direction:column}
+canvas{width:100%;height:74%;display:block;touch-action:none}
+pre{height:26%;margin:0;padding:0 14px;overflow:hidden;color:#8d8790;font:9px/1.4 ui-monospace,monospace;display:flex;flex-direction:column;justify-content:flex-end;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Букет пионов"></canvas>
+<pre id="code" aria-hidden="true"></pre>
+<script id="src">
+const cv=document.getElementById('c'),gl=cv.getContext('webgl',{antialias:true}),out=document.getElementById('code');
+const {sin:S,cos:C,PI,random:R,min,max,abs}=Math;
+const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
+const norm=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const mix=(a,b,t)=>add(a,add(b,a,-1),t);
+let M=[];
+// гладкая поверхность из треугольников; fit не даёт цветам проткнуть бумагу
+let fit=p=>{
+  const a=Math.atan2(p[2]/.9,p[0]),q=(p[1]+1.42)/(2.02+.2*abs(S(a*3))**.6+.3*max(0,-S(a)));
+  if(q<0||q>1)return p;
+  const r=Math.hypot(p[0],p[2]/.9),lim=.11+1.06*q;
+  return r>lim?[p[0]*lim/r,p[1],p[2]*lim/r]:p;
+};
+function surf(nu,nv,pos,col,born){
+  const g=[];
+  for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
+    const u=i/nu,v=j/nv,p=fit(pos(u,v)),e=.002;
+    const du=add(pos(u+e,v),pos(u-e,v),-1),dv=add(pos(u,v+e),pos(u,v-e),-1);
+    g.push([...p,...norm(cross(du,dv)),...col(u,v),born(p,u)]);
+  }
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){
+    const a=i*(nv+1)+j,b=a+nv+1;
+    for(const k of[a,b,a+1,a+1,b,b+1])M.push(...g[k]);
+  }
+}
+function tube(path,w,col,born){
+  surf(24,7,(u,v)=>{const p=path(u),a=v*2*PI;return add(p,[C(a),0,S(a)],w)},()=>col,born);
+}
+function peony(c,axis,Rf,dark,light,t0){
+  const e=norm(cross(axis,[.1,.2,1])),f=cross(axis,e),base=add(c,axis,-.4*Rf);
+  const born=(p,u)=>t0+u*.5;
+  for(let k=0;k<38;k++){
+    const q=k/37,phi=k*2.39996,rs=Rf*(.24+.76*q),bm=2.75-1.3*q+R()*.15;
+    surf(9,8,(u,v)=>{
+      const s=v*2-1,b=u*bm*(1-.14*s*s*u),th=phi+s*(1.15-.3*q)*S(PI*(.2+.68*u));
+      const r=rs*S(b)+.015,h=rs*(1-C(b))*.82+Rf*u*u*u*u*(.045*S(s*9+k)+.02*S(s*21));
+      return add(add(add(base,axis,h),e,C(th)*r),f,S(th)*r);
+    },(u,v)=>mix(dark,light,min(1,u*u*.85+abs(v-.5)*.25+(u>.95?.2:0))).map(x=>x*(.72+.28*u)),born);
+  }
+  tube(u=>mix(base,[c[0]*.07,-1.38,c[2]*.07],u),.022,[.12,.3,.14],p=>t0-.3);
+}
+const tie=[0,-1.38,0],mid=[0,.52,0];
+const tones=[[[.58,.07,.28],[1,.6,.75]],[[.82,.36,.5],[1,.9,.92]],[[.55,.04,.25],[.95,.36,.6]],[[.85,.68,.62],[1,.97,.92]]];
+let n=0;
+for(const[count,polar,off,Rf]of[[1,0,0,.32],[6,.78,.3,.3],[10,1.34,0,.26]])
+  for(let i=0;i<count;i++,n++){
+    const a=i/count*2*PI+off,d=[S(polar)*C(a),C(polar),S(polar)*S(a)];
+    peony(add(mid,[d[0]*.86,d[1]*.7,d[2]*.76]),norm([d[0],d[1]+.3,d[2]+.12]),Rf,...tones[(n*3)%4],2.5+n*.1);
+  }
+// зелёная сердцевина и листья
+surf(14,30,(u,v)=>{const a=u*PI,b=v*2*PI;return[.78*S(a)*C(b),.5+.52*C(a),.68*S(a)*S(b)]},()=>[.06,.17,.09],()=>2.3);
+for(let i=0;i<26;i++){
+  const a=i/26*2*PI,d=norm([C(a),.05+(i%3)*.2,S(a)]),side=norm(cross(d,[0,1,0])),o=add(mid,d,.4);
+  surf(10,6,(u,v)=>{const s=v*2-1;return add(add(add(o,d,u*.58),side,s*S(PI*u)*.14),[0,1,0],abs(s)*.05-u*u*.12)},
+    (u,v)=>abs(v-.5)<.1?[.3,.52,.28]:[.1,.3+u*.12,.16],()=>2.4+R()*.4);
+}
+// бумага со складками и лента
+fit=p=>p;
+const paper=(p,u)=>1.1+(p[1]+1.85)*.55;
+surf(36,240,(u,v)=>{
+  const a=v*2*PI,fold=abs(S(a*11));let y,r;
+  if(u<.18){y=-1.85+u/.18*.43;r=.36-u/.18*.21}
+  else{const q=(u-.18)/.82;y=-1.42+q*(2.02+.2*abs(S(a*3))**.6+.3*max(0,-S(a)));r=.15+1.06*q}
+  r*=1+.05*fold*(.3+u);
+  return[r*C(a),y,r*S(a)*.9];
+},(u,v)=>(u>.975?[1,.86,.9]:[.86,.52,.63]).map(x=>x*(.86+.14*abs(S(v*2*PI*11)))),paper);
+const white=[.96,.93,.9],rb=()=>1.8;
+surf(2,60,(u,v)=>{const a=v*2*PI;const r=.19+u*.055;return[r*C(a),-1.42+u*.1,r*.9*S(a)]},()=>white,rb);
+for(const m of[-1,1]){
+  surf(40,4,(u,v)=>{const a=u*2*PI;return[m*S(a/2)*.42,-1.37+S(a)*.14+(v-.5)*.11*(.3+S(a/2)),.22+S(a/2)*.08]},()=>white,rb);
+  surf(20,4,(u,v)=>[m*(u*.3+(v-.5)*(.07+u*.05)),-1.38-u*.5+S(u*6)*.03,.24+u*.14],()=>white,rb);
+}
+const scene=M;M=[];
+// крылья мотылька
+for(const m of[-1,1])for(const[len,ang,w]of[[.27,.65,.62],[.19,-.65,.7]])
+  surf(10,14,(u,v)=>{const a=ang+(v-.5)*w*2,r=u*len*(.55+.45*S(PI*v)**.5);return[m*(.012+r*C(a)),r*S(a),0]},
+    u=>u>.86?[.02,.04,.16]:mix([.7,.98,1],[0,.28,.98],u),()=>0);
+tube(u=>[0,-.1+u*.2,0],.016,[.05,.05,.09],()=>0);
+const wings=M;
+const sh=(type,s)=>{const o=gl.createShader(type);gl.shaderSource(o,s);gl.compileShader(o);return o};
+const pr=gl.createProgram();
+gl.attachShader(pr,sh(gl.VERTEX_SHADER,`
+attribute vec3 p,n,c;attribute float d;
+uniform float t,yaw,pit,zoom,A,px,flap;uniform mediump int m;uniform vec3 bf;
+varying vec3 col,nr;varying float born,al;
+void main(){
+  vec3 q=p,nn=n;col=c;born=d;al=1.;
+  mat2 Y=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
+  float size=3.;
+  if(m==1){
+    q=vec3(p.x*cos(flap),p.y,abs(p.x)*sin(flap));
+    q.yz=mat2(.8,-.6,.6,.8)*q.yz;
+    q=q*1.15+bf;nn=vec3(0.,0.,1.);
+  }else if(m!=3){
+    q.xz=Y*q.xz;nn.xz=Y*nn.xz;
+    mat2 P=mat2(cos(pit),sin(pit),-sin(pit),cos(pit));
+    q.y+=.1;q.yz=P*q.yz;q.y-=.1;nn.yz=P*nn.yz;
+  }
+  if(m==2){
+    float a=t-d+.35,h=fract(sin(dot(p.xy+p.z,vec2(12.9,78.2)))*43758.5);
+    al=(a>0.&&a<.8&&h<.22)?1.-a/.8:0.;
+    q+=(vec3(h*37.,h*91.,h*53.)-floor(vec3(h*37.,h*91.,h*53.))-.5)*(.6*(1.-a));
+    col=mix(vec3(.75,.88,1.),c,.4);size=2.2;
+  }
+  if(m==3){al=d;size=1.5+d*3.;}
+  nr=nn;
+  float k=min(.48,A*.6)*zoom,cy=mix(.1,.8,clamp(zoom-1.,0.,1.));
+  float w=1.-q.z*.11;
+  gl_Position=vec4(q.x*k/A,(q.y-cy)*k,-q.z*.3*w,w);
+  gl_PointSize=size*px;
+  if(al<=0.)gl_Position=vec4(2.,2.,2.,1.);
+}`));
+gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`
+precision highp float;
+uniform float t;uniform mediump int m;varying vec3 col,nr;varying float born,al;
+void main(){
+  if(m>=2){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4(col,al*(1.-r));return;}
+  vec3 c=col;
+  if(m==0){
+    float h=fract(sin(dot(floor(gl_FragCoord.xy/3.),vec2(12.9898,78.233)))*43758.5453);
+    float a=t-born-h*.45;
+    if(a<0.)discard;
+    vec3 N=normalize(nr);if(!gl_FrontFacing)N=-N;
+    float l=abs(dot(N,normalize(vec3(-.4,.6,.7))));
+    c=c*(.56+.5*l)+pow(l,12.)*.07;
+    c=mix(vec3(.8,.9,1.),c,clamp(a*2.5,0.,1.));
+  }
+  gl_FragColor=vec4(c,1.);
+}`));
+gl.linkProgram(pr);gl.useProgram(pr);
+const loc=['p','n','c','d'].map(x=>gl.getAttribLocation(pr,x));
+loc.forEach(l=>gl.enableVertexAttribArray(l));
+const buf=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return b};
+const B1=buf(scene),B2=buf(wings),B3=gl.createBuffer();
+const bind=b=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);[3,3,3,1].forEach((s,i)=>gl.vertexAttribPointer(loc[i],s,gl.FLOAT,false,40,i*12))};
+const U={};for(const x of['t','yaw','pit','zoom','A','px','flap','m','bf'])U[x]=gl.getUniformLocation(pr,x);
+// траектория мотылька: время, x, y
+const K=[[0,-1,-.3],[.55,-1.75,-.75],[1.15,0,-1.35],[1.75,.95,-.2],[2.3,.1,.75],[2.9,-1,.65],[3.5,-.65,1.25],[4.3,0,1.55],[5.3,.45,1.45],[6.3,.95,1.45],[7.4,1.5,2],[9,2.8,3],[12.5,2.8,2.6],[14,.9,1.6],[99,.75,1.5]];
+function fly(t){
+  let i=0;while(i<K.length-2&&t>K[i+1][0])i++;
+  const a=K[max(0,i-1)],b=K[i],c=K[i+1],d=K[min(K.length-1,i+2)],u=min(1,max(0,(t-b[0])/(c[0]-b[0])));
+  const f=j=>.5*(2*b[j]+(c[j]-a[j])*u+(2*a[j]-5*b[j]+4*c[j]-d[j])*u*u+(3*b[j]-a[j]-3*c[j]+d[j])*u*u*u);
+  return[f(1)+S(t*3.1)*.04,f(2)+S(t*5.3)*.05,1.25];
+}
+const dust=Array.from({length:1600},()=>({age:R()*1.1,v:[R()-.5,R()-.7,R()-.5]})),D=new Float32Array(16000);
+const step=(a,b,x)=>{x=min(1,max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+let start=null,auto=true,yaw=0,pit=0,zoom=1,moved=0,tap=0;
+const P=new Map();
+const gap=()=>{const[a,b]=[...P.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+const zoomBy=k=>zoom=min(3.5,max(.6,zoom*k));
+cv.onpointerdown=e=>{auto=false;cv.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=P.size>1?99:0};
+cv.onpointermove=e=>{
+  const o=P.get(e.pointerId);if(!o)return;
+  const dx=e.clientX-o.x,dy=e.clientY-o.y,before=P.size==2?gap():0;
+  o.x=e.clientX;o.y=e.clientY;moved+=abs(dx)+abs(dy);
+  if(before)zoomBy(gap()/before);
+  else if(P.size==1){yaw-=dx*.01;pit=min(1.2,max(-.9,pit+dy*.008))}
+};
+cv.onpointerup=e=>{
+  P.delete(e.pointerId);
+  if(moved<6){const now=performance.now();if(now-tap<350){start=null;auto=true;yaw=pit=0;zoom=1}tap=now}
+};
+cv.onpointercancel=e=>P.delete(e.pointerId);
+cv.onwheel=e=>{e.preventDefault();auto=false;zoomBy(Math.exp(-e.deltaY*.001))};
+const text=document.getElementById('src').textContent;
+// «люблю» и белое сердечко из частиц
+const tx=document.createElement('canvas'),g=tx.getContext('2d');
+tx.style.cssText='position:fixed;left:0;pointer-events:none;filter:drop-shadow(0 0 5px #ff7fb0)';
+document.body.append(tx);
+let dots=[],key='';
+function words(t){
+  const w=cv.clientWidth,h=cv.clientHeight,r=min(devicePixelRatio,2),s=min(w*.11,h*.072);
+  const top=h*.075,hy=top,label='люблю сашку',font='italic bold '+s+'px Georgia,serif';
+  g.font=font;const tw=g.measureText(label).width,x0=(w-tw-s*1.6)/2,x=x0+tw+s;
+  if(key!==w+'x'+h){
+    key=w+'x'+h;tx.width=w*r;tx.height=h*r;tx.style.width=w+'px';tx.style.height=h+'px';tx.style.top=cv.offsetTop+'px';
+    g.setTransform(r,0,0,r,0,0);g.font=font;g.textAlign='left';g.textBaseline='middle';g.fillStyle='#fff';
+    g.fillText(label,x0,top);
+    g.beginPath();g.moveTo(x,hy+s*.45);
+    g.bezierCurveTo(x-s*.9,hy-s*.15,x-s*.45,hy-s*.75,x,hy-s*.22);
+    g.bezierCurveTo(x+s*.45,hy-s*.75,x+s*.9,hy-s*.15,x,hy+s*.45);g.fill();
+    const data=g.getImageData(0,0,tx.width,tx.height).data;dots=[];
+    for(let py=0;py<h;py+=1.5)for(let px=0;px<w;px+=1.5){
+      if(data[((py*r|0)*tx.width+(px*r|0))*4+3]<120)continue;
+      const heart=px>x-s*.85,i=heart?11:max(0,(px-x0)/tw*10);
+      dots.push({x:px,y:py,heart,rx:(R()-.7)*w*.5,ry:(R()-.5)*h*.3,d:4.5+i*.3+R()*.4});
+    }
+  }
+  g.clearRect(0,0,w,h);
+  const beat=t>10?1+.08*max(0,S(t*5))**6:1;
+  for(const p of dots){
+    if(t<p.d)continue;
+    const e=step(p.d,p.d+1.2,t),k=p.heart?beat:1;
+    g.globalAlpha=.2+.8*e;g.fillStyle=p.heart?'#fff':'#ffe6f0';
+    g.fillRect(x+(p.x-x)*k+p.rx*(1-e),hy+(p.y-hy)*k+p.ry*(1-e),1.7,1.7);
+  }
+}
+function frame(now){
+  if(start===null)start=now;
+  const t=(now-start)/1000,dpr=min(devicePixelRatio,3),W=cv.clientWidth*dpr|0,H=cv.clientHeight*dpr|0;
+  if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
+  gl.uniform1f(U.t,t);
+  if(auto){yaw=S(t*.4)*.5;zoom=1+1.05*(step(6.4,8.6,t)-step(11.2,13.4,t))}
+  gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pit,pit);
+  gl.uniform1f(U.zoom,zoom);
+  gl.uniform1f(U.A,W/H);
+  gl.uniform1f(U.px,dpr*cv.clientHeight/620);
+  gl.uniform1f(U.flap,.25+S(t*14)*.85);
+  gl.uniform3fv(U.bf,fly(t));
+  gl.clearColor(0,0,0,1);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniform1i(U.m,0);bind(B1);gl.drawArrays(gl.TRIANGLES,0,scene.length/10);
+  gl.uniform1i(U.m,1);bind(B2);gl.drawArrays(gl.TRIANGLES,0,wings.length/10);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+  if(t<6){gl.uniform1i(U.m,2);bind(B1);gl.drawArrays(gl.POINTS,0,scene.length/10)}
+  dust.forEach((s,i)=>{
+    const p=add(fly(max(0,t-s.age)),s.v,s.age*.6);
+    D.set([...p,0,0,1,.7,.86,1,(1-s.age/1.1)*.8*(1-step(5,8,t)*.75)],i*10);
+  });
+  gl.uniform1i(U.m,3);gl.bindBuffer(gl.ARRAY_BUFFER,B3);gl.bufferData(gl.ARRAY_BUFFER,D,gl.DYNAMIC_DRAW);bind(B3);gl.drawArrays(gl.POINTS,0,dust.length);
+  words(t);
+  const k=Math.floor(t*130)%text.length;
+  out.textContent=text.slice(max(0,k-900),k)+'▌';
+  requestAnimationFrame(frame);
+}
+if(gl)requestAnimationFrame(frame);
+else out.textContent='Браузер не поддерживает WebGL. Откройте ссылку в Chrome или Safari.';
+</script>
+</body>
+</html>
