@@ -1,249 +1,147 @@
-<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<title>Букет пионов</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>A little universe for you</title>
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
-html,body{height:100%;margin:0;background:#000;overflow:hidden}
-body{display:flex;flex-direction:column}
-canvas{width:100%;height:74%;display:block;touch-action:none}
-pre{height:26%;margin:0;padding:0 14px;overflow:hidden;color:#8d8790;font:9px/1.4 ui-monospace,monospace;display:flex;flex-direction:column;justify-content:flex-end;white-space:pre-wrap}
-</style>
-</head>
-<body>
-<canvas id="c" aria-label="Букет пионов"></canvas>
-<pre id="code" aria-hidden="true"></pre>
-<script id="src">
-const cv=document.getElementById('c'),gl=cv.getContext('webgl',{antialias:true}),out=document.getElementById('code');
-const {sin:S,cos:C,PI,random:R,min,max,abs}=Math;
-const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
-const norm=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
-const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const mix=(a,b,t)=>add(a,add(b,a,-1),t);
-let M=[];
-// гладкая поверхность из треугольников; fit не даёт цветам проткнуть бумагу
-let fit=p=>{
-  const a=Math.atan2(p[2]/.9,p[0]),q=(p[1]+1.42)/(2.02+.2*abs(S(a*3))**.6+.3*max(0,-S(a)));
-  if(q<0||q>1)return p;
-  const r=Math.hypot(p[0],p[2]/.9),lim=.11+1.06*q;
-  return r>lim?[p[0]*lim/r,p[1],p[2]*lim/r]:p;
-};
-function surf(nu,nv,pos,col,born){
-  const g=[];
-  for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
-    const u=i/nu,v=j/nv,p=fit(pos(u,v)),e=.002;
-    const du=add(pos(u+e,v),pos(u-e,v),-1),dv=add(pos(u,v+e),pos(u,v-e),-1);
-    g.push([...p,...norm(cross(du,dv)),...col(u,v),born(p,u)]);
-  }
-  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){
-    const a=i*(nv+1)+j,b=a+nv+1;
-    for(const k of[a,b,a+1,a+1,b,b+1])M.push(...g[k]);
-  }
-}
-function tube(path,w,col,born){
-  surf(24,7,(u,v)=>{const p=path(u),a=v*2*PI;return add(p,[C(a),0,S(a)],w)},()=>col,born);
-}
-function peony(c,axis,Rf,dark,light,t0){
-  const e=norm(cross(axis,[.1,.2,1])),f=cross(axis,e),base=add(c,axis,-.4*Rf);
-  const born=(p,u)=>t0+u*.5;
-  for(let k=0;k<38;k++){
-    const q=k/37,phi=k*2.39996,rs=Rf*(.24+.76*q),bm=2.75-1.3*q+R()*.15;
-    surf(9,8,(u,v)=>{
-      const s=v*2-1,b=u*bm*(1-.14*s*s*u),th=phi+s*(1.15-.3*q)*S(PI*(.2+.68*u));
-      const r=rs*S(b)+.015,h=rs*(1-C(b))*.82+Rf*u*u*u*u*(.045*S(s*9+k)+.02*S(s*21));
-      return add(add(add(base,axis,h),e,C(th)*r),f,S(th)*r);
-    },(u,v)=>mix(dark,light,min(1,u*u*.85+abs(v-.5)*.25+(u>.95?.2:0))).map(x=>x*(.72+.28*u)),born);
-  }
-  tube(u=>mix(base,[c[0]*.07,-1.38,c[2]*.07],u),.022,[.12,.3,.14],p=>t0-.3);
-}
-const tie=[0,-1.38,0],mid=[0,.52,0];
-const tones=[[[.58,.07,.28],[1,.6,.75]],[[.82,.36,.5],[1,.9,.92]],[[.55,.04,.25],[.95,.36,.6]],[[.85,.68,.62],[1,.97,.92]]];
-let n=0;
-for(const[count,polar,off,Rf]of[[1,0,0,.32],[6,.78,.3,.3],[10,1.34,0,.26]])
-  for(let i=0;i<count;i++,n++){
-    const a=i/count*2*PI+off,d=[S(polar)*C(a),C(polar),S(polar)*S(a)];
-    peony(add(mid,[d[0]*.86,d[1]*.7,d[2]*.76]),norm([d[0],d[1]+.3,d[2]+.12]),Rf,...tones[(n*3)%4],2.5+n*.1);
-  }
-// зелёная сердцевина и листья
-surf(14,30,(u,v)=>{const a=u*PI,b=v*2*PI;return[.78*S(a)*C(b),.5+.52*C(a),.68*S(a)*S(b)]},()=>[.06,.17,.09],()=>2.3);
-for(let i=0;i<26;i++){
-  const a=i/26*2*PI,d=norm([C(a),.05+(i%3)*.2,S(a)]),side=norm(cross(d,[0,1,0])),o=add(mid,d,.4);
-  surf(10,6,(u,v)=>{const s=v*2-1;return add(add(add(o,d,u*.58),side,s*S(PI*u)*.14),[0,1,0],abs(s)*.05-u*u*.12)},
-    (u,v)=>abs(v-.5)<.1?[.3,.52,.28]:[.1,.3+u*.12,.16],()=>2.4+R()*.4);
-}
-// бумага со складками и лента
-fit=p=>p;
-const paper=(p,u)=>1.1+(p[1]+1.85)*.55;
-surf(36,240,(u,v)=>{
-  const a=v*2*PI,fold=abs(S(a*11));let y,r;
-  if(u<.18){y=-1.85+u/.18*.43;r=.36-u/.18*.21}
-  else{const q=(u-.18)/.82;y=-1.42+q*(2.02+.2*abs(S(a*3))**.6+.3*max(0,-S(a)));r=.15+1.06*q}
-  r*=1+.05*fold*(.3+u);
-  return[r*C(a),y,r*S(a)*.9];
-},(u,v)=>(u>.975?[1,.86,.9]:[.86,.52,.63]).map(x=>x*(.86+.14*abs(S(v*2*PI*11)))),paper);
-const white=[.96,.93,.9],rb=()=>1.8;
-surf(2,60,(u,v)=>{const a=v*2*PI;const r=.19+u*.055;return[r*C(a),-1.42+u*.1,r*.9*S(a)]},()=>white,rb);
-for(const m of[-1,1]){
-  surf(40,4,(u,v)=>{const a=u*2*PI;return[m*S(a/2)*.42,-1.37+S(a)*.14+(v-.5)*.11*(.3+S(a/2)),.22+S(a/2)*.08]},()=>white,rb);
-  surf(20,4,(u,v)=>[m*(u*.3+(v-.5)*(.07+u*.05)),-1.38-u*.5+S(u*6)*.03,.24+u*.14],()=>white,rb);
-}
-const scene=M;M=[];
-// крылья мотылька
-for(const m of[-1,1])for(const[len,ang,w]of[[.27,.65,.62],[.19,-.65,.7]])
-  surf(10,14,(u,v)=>{const a=ang+(v-.5)*w*2,r=u*len*(.55+.45*S(PI*v)**.5);return[m*(.012+r*C(a)),r*S(a),0]},
-    u=>u>.86?[.02,.04,.16]:mix([.7,.98,1],[0,.28,.98],u),()=>0);
-tube(u=>[0,-.1+u*.2,0],.016,[.05,.05,.09],()=>0);
-const wings=M;
-const sh=(type,s)=>{const o=gl.createShader(type);gl.shaderSource(o,s);gl.compileShader(o);return o};
-const pr=gl.createProgram();
-gl.attachShader(pr,sh(gl.VERTEX_SHADER,`
-attribute vec3 p,n,c;attribute float d;
-uniform float t,yaw,pit,zoom,A,px,flap;uniform mediump int m;uniform vec3 bf;
-varying vec3 col,nr;varying float born,al;
-void main(){
-  vec3 q=p,nn=n;col=c;born=d;al=1.;
-  mat2 Y=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
-  float size=3.;
-  if(m==1){
-    q=vec3(p.x*cos(flap),p.y,abs(p.x)*sin(flap));
-    q.yz=mat2(.8,-.6,.6,.8)*q.yz;
-    q=q*1.15+bf;nn=vec3(0.,0.,1.);
-  }else if(m!=3){
-    q.xz=Y*q.xz;nn.xz=Y*nn.xz;
-    mat2 P=mat2(cos(pit),sin(pit),-sin(pit),cos(pit));
-    q.y+=.1;q.yz=P*q.yz;q.y-=.1;nn.yz=P*nn.yz;
-  }
-  if(m==2){
-    float a=t-d+.35,h=fract(sin(dot(p.xy+p.z,vec2(12.9,78.2)))*43758.5);
-    al=(a>0.&&a<.8&&h<.22)?1.-a/.8:0.;
-    q+=(vec3(h*37.,h*91.,h*53.)-floor(vec3(h*37.,h*91.,h*53.))-.5)*(.6*(1.-a));
-    col=mix(vec3(.75,.88,1.),c,.4);size=2.2;
-  }
-  if(m==3){al=d;size=1.5+d*3.;}
-  nr=nn;
-  float k=min(.48,A*.6)*zoom,cy=mix(.1,.8,clamp(zoom-1.,0.,1.));
-  float w=1.-q.z*.11;
-  gl_Position=vec4(q.x*k/A,(q.y-cy)*k,-q.z*.3*w,w);
-  gl_PointSize=size*px;
-  if(al<=0.)gl_Position=vec4(2.,2.,2.,1.);
-}`));
-gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`
-precision highp float;
-uniform float t;uniform mediump int m;varying vec3 col,nr;varying float born,al;
-void main(){
-  if(m>=2){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4(col,al*(1.-r));return;}
-  vec3 c=col;
-  if(m==0){
-    float h=fract(sin(dot(floor(gl_FragCoord.xy/3.),vec2(12.9898,78.233)))*43758.5453);
-    float a=t-born-h*.45;
-    if(a<0.)discard;
-    vec3 N=normalize(nr);if(!gl_FrontFacing)N=-N;
-    float l=abs(dot(N,normalize(vec3(-.4,.6,.7))));
-    c=c*(.56+.5*l)+pow(l,12.)*.07;
-    c=mix(vec3(.8,.9,1.),c,clamp(a*2.5,0.,1.));
-  }
-  gl_FragColor=vec4(c,1.);
-}`));
-gl.linkProgram(pr);gl.useProgram(pr);
-const loc=['p','n','c','d'].map(x=>gl.getAttribLocation(pr,x));
-loc.forEach(l=>gl.enableVertexAttribArray(l));
-const buf=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return b};
-const B1=buf(scene),B2=buf(wings),B3=gl.createBuffer();
-const bind=b=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);[3,3,3,1].forEach((s,i)=>gl.vertexAttribPointer(loc[i],s,gl.FLOAT,false,40,i*12))};
-const U={};for(const x of['t','yaw','pit','zoom','A','px','flap','m','bf'])U[x]=gl.getUniformLocation(pr,x);
-// траектория мотылька: время, x, y
-const K=[[0,-1,-.3],[.55,-1.75,-.75],[1.15,0,-1.35],[1.75,.95,-.2],[2.3,.1,.75],[2.9,-1,.65],[3.5,-.65,1.25],[4.3,0,1.55],[5.3,.45,1.45],[6.3,.95,1.45],[7.4,1.5,2],[9,2.8,3],[12.5,2.8,2.6],[14,.9,1.6],[99,.75,1.5]];
-function fly(t){
-  let i=0;while(i<K.length-2&&t>K[i+1][0])i++;
-  const a=K[max(0,i-1)],b=K[i],c=K[i+1],d=K[min(K.length-1,i+2)],u=min(1,max(0,(t-b[0])/(c[0]-b[0])));
-  const f=j=>.5*(2*b[j]+(c[j]-a[j])*u+(2*a[j]-5*b[j]+4*c[j]-d[j])*u*u+(3*b[j]-a[j]-3*c[j]+d[j])*u*u*u);
-  return[f(1)+S(t*3.1)*.04,f(2)+S(t*5.3)*.05,1.25];
-}
-const dust=Array.from({length:1600},()=>({age:R()*1.1,v:[R()-.5,R()-.7,R()-.5]})),D=new Float32Array(16000);
-const step=(a,b,x)=>{x=min(1,max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
-let start=null,auto=true,yaw=0,pit=0,zoom=1,moved=0,tap=0;
-const P=new Map();
-const gap=()=>{const[a,b]=[...P.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
-const zoomBy=k=>zoom=min(3.5,max(.6,zoom*k));
-cv.onpointerdown=e=>{auto=false;cv.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=P.size>1?99:0};
-cv.onpointermove=e=>{
-  const o=P.get(e.pointerId);if(!o)return;
-  const dx=e.clientX-o.x,dy=e.clientY-o.y,before=P.size==2?gap():0;
-  o.x=e.clientX;o.y=e.clientY;moved+=abs(dx)+abs(dy);
-  if(before)zoomBy(gap()/before);
-  else if(P.size==1){yaw-=dx*.01;pit=min(1.2,max(-.9,pit+dy*.008))}
-};
-cv.onpointerup=e=>{
-  P.delete(e.pointerId);
-  if(moved<6){const now=performance.now();if(now-tap<350){start=null;auto=true;yaw=pit=0;zoom=1}tap=now}
-};
-cv.onpointercancel=e=>P.delete(e.pointerId);
-cv.onwheel=e=>{e.preventDefault();auto=false;zoomBy(Math.exp(-e.deltaY*.001))};
-const text=document.getElementById('src').textContent;
-// «люблю» и белое сердечко из частиц
-const tx=document.createElement('canvas'),g=tx.getContext('2d');
-tx.style.cssText='position:fixed;left:0;pointer-events:none;filter:drop-shadow(0 0 5px #ff7fb0)';
-document.body.append(tx);
-let dots=[],key='';
-function words(t){
-  const w=cv.clientWidth,h=cv.clientHeight,r=min(devicePixelRatio,2),s=min(w*.11,h*.072);
-  const top=h*.075,hy=top,label='люблю сашку',font='italic bold '+s+'px Georgia,serif';
-  g.font=font;const tw=g.measureText(label).width,x0=(w-tw-s*1.6)/2,x=x0+tw+s;
-  if(key!==w+'x'+h){
-    key=w+'x'+h;tx.width=w*r;tx.height=h*r;tx.style.width=w+'px';tx.style.height=h+'px';tx.style.top=cv.offsetTop+'px';
-    g.setTransform(r,0,0,r,0,0);g.font=font;g.textAlign='left';g.textBaseline='middle';g.fillStyle='#fff';
-    g.fillText(label,x0,top);
-    g.beginPath();g.moveTo(x,hy+s*.45);
-    g.bezierCurveTo(x-s*.9,hy-s*.15,x-s*.45,hy-s*.75,x,hy-s*.22);
-    g.bezierCurveTo(x+s*.45,hy-s*.75,x+s*.9,hy-s*.15,x,hy+s*.45);g.fill();
-    const data=g.getImageData(0,0,tx.width,tx.height).data;dots=[];
-    for(let py=0;py<h;py+=1.5)for(let px=0;px<w;px+=1.5){
-      if(data[((py*r|0)*tx.width+(px*r|0))*4+3]<120)continue;
-      const heart=px>x-s*.85,i=heart?11:max(0,(px-x0)/tw*10);
-      dots.push({x:px,y:py,heart,rx:(R()-.7)*w*.5,ry:(R()-.5)*h*.3,d:4.5+i*.3+R()*.4});
-    }
-  }
-  g.clearRect(0,0,w,h);
-  const beat=t>10?1+.08*max(0,S(t*5))**6:1;
-  for(const p of dots){
-    if(t<p.d)continue;
-    const e=step(p.d,p.d+1.2,t),k=p.heart?beat:1;
-    g.globalAlpha=.2+.8*e;g.fillStyle=p.heart?'#fff':'#ffe6f0';
-    g.fillRect(x+(p.x-x)*k+p.rx*(1-e),hy+(p.y-hy)*k+p.ry*(1-e),1.7,1.7);
-  }
-}
-function frame(now){
-  if(start===null)start=now;
-  const t=(now-start)/1000,dpr=min(devicePixelRatio,3),W=cv.clientWidth*dpr|0,H=cv.clientHeight*dpr|0;
-  if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
-  gl.uniform1f(U.t,t);
-  if(auto){yaw=S(t*.4)*.5;zoom=1+1.05*(step(6.4,8.6,t)-step(11.2,13.4,t))}
-  gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pit,pit);
-  gl.uniform1f(U.zoom,zoom);
-  gl.uniform1f(U.A,W/H);
-  gl.uniform1f(U.px,dpr*cv.clientHeight/620);
-  gl.uniform1f(U.flap,.25+S(t*14)*.85);
-  gl.uniform3fv(U.bf,fly(t));
-  gl.clearColor(0,0,0,1);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
-  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  gl.uniform1i(U.m,0);bind(B1);gl.drawArrays(gl.TRIANGLES,0,scene.length/10);
-  gl.uniform1i(U.m,1);bind(B2);gl.drawArrays(gl.TRIANGLES,0,wings.length/10);
-  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-  if(t<6){gl.uniform1i(U.m,2);bind(B1);gl.drawArrays(gl.POINTS,0,scene.length/10)}
-  dust.forEach((s,i)=>{
-    const p=add(fly(max(0,t-s.age)),s.v,s.age*.6);
-    D.set([...p,0,0,1,.7,.86,1,(1-s.age/1.1)*.8*(1-step(5,8,t)*.75)],i*10);
-  });
-  gl.uniform1i(U.m,3);gl.bindBuffer(gl.ARRAY_BUFFER,B3);gl.bufferData(gl.ARRAY_BUFFER,D,gl.DYNAMIC_DRAW);bind(B3);gl.drawArrays(gl.POINTS,0,dust.length);
-  words(t);
-  const k=Math.floor(t*130)%text.length;
-  out.textContent=text.slice(max(0,k-900),k)+'▌';
-  requestAnimationFrame(frame);
-}
-if(gl)requestAnimationFrame(frame);
-else out.textContent='Браузер не поддерживает WebGL. Откройте ссылку в Chrome или Safari.';
-</script>
-</body>
-</html>
+:root{color-scheme:dark}*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%;overflow:hidden;background:#2b2450;font:800 16px/1.3 -apple-system,"Arial Rounded MT Bold",system-ui,sans-serif;touch-action:manipulation}
+#stage{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,57vh);height:100%}
+#ui{position:fixed;left:0;right:0;bottom:0;max-width:460px;margin:auto;padding:0 14px calc(14px + env(safe-area-inset-bottom))}
+#cap{max-height:45vh;color:#fff;text-align:center;font-size:21px;text-transform:uppercase;paint-order:stroke;-webkit-text-stroke:5px #2a1a24;margin-bottom:12px;white-space:pre-line}
+#cap b{color:#ffd54a}
+#btns{display:grid;gap:8px}#btns.pad{grid-template-columns:repeat(3,1fr)}
+button,.top a{font:inherit;color:#2a1a24;background:#fff4e0;border:3px solid #2a1a24;border-radius:18px;min-height:46px;box-shadow:0 4px 0 #2a1a24}
+button:active{translate:0 3px;box-shadow:0 1px 0 #2a1a24}
+.top{position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;display:flex;gap:8px}.top>*{font-size:13px!important;padding:0 10px;min-height:36px!important;display:grid;place-items:center;text-decoration:none}
+.doll{transition:transform .8s}.doll *{stroke-linejoin:round;stroke-linecap:round}
+.head,.a,.b{transition:transform .5s}.body{animation:br 3s ease-in-out infinite}.eyes{animation:bl 4s infinite}.shut{display:none}
+.happy .eyes{display:none}.happy .shut{display:inline}
+.wave .b{animation:wv .5s 6 alternate}.hold.her .a{transform:rotate(10deg)}.hold.him .b{transform:rotate(-10deg)}
+.hug.her .a{transform:rotate(75deg)}.hug.him .b{transform:rotate(-75deg)}.hug.her .head,.kiss.her .head{transform:rotate(-13deg)}.hug.him .head{transform:rotate(11deg)}
+#fx{pointer-events:none}.heart{cursor:pointer}.fly{animation:fly 5s linear forwards}
+@keyframes br{50%{transform:translateY(-4px)}}@keyframes bl{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}@keyframes wv{from{transform:rotate(-120deg)}to{transform:rotate(-155deg)}}@keyframes fly{to{transform:translateY(-760px);opacity:0}}
+#cap i{display:inline-block;font-size:13px;font-style:normal;background:#f28b9b;border-radius:8px;padding:0 8px;-webkit-text-stroke:0;color:#2a1a24}#btns button:disabled{opacity:.35}
+</style></head><body>
+<svg id="stage" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice"><g id="bg"></g><g id="him" class="doll him"></g><g id="her" class="doll her"></g><g id="front"></g><g id="fx"></g></svg>
+<div class="top"><a href="https://music.youtube.com/search?q=Crystal+Castles+Crimewave" target="_blank" rel="noopener">♪ Твоя песня</a><button id="snd">Звук вкл.</button><button id="again">Сначала</button></div>
+<div id="ui"><div id="cap" aria-live="polite"></div><div id="btns"></div></div>
+<script>
+const $=s=>document.querySelector(s),L='stroke="#2a1a24" stroke-width="4"';
+const HEART='M0 8C-22-8-10-24 0-12C10-24 22-8 0 8Z';
+
+function doll(her){
+const hair=her?'#8a5a38':'#b08250',top=her?'#a9adb8':'#34323c';
+const limb=(x,c,cl)=>`<g transform="translate(${x},-205)"><g class="${cl}"><rect x="-13" y="-6" width="26" height="62" rx="13" fill="${c}" ${L}/><rect x="-11" y="50" width="22" height="52" rx="11" fill="${c}" ${L}/><circle cy="109" r="11" fill="#fbdcc8" ${L}/></g></g>`;
+const eye=x=>`<ellipse cx="${x}" rx="11" ry="12" fill="#fff" ${L}/><circle cx="${x}" cy="1" r="8" fill="${her?'#8ea6bd':'#5f9a62'}"/><circle cx="${x}" cy="1" r="4" fill="#1d1620"/><circle cx="${x+3}" cy="-3" r="2.5" fill="#fff"/>${her?`<path d="M${x-12}-6Q${x}-17 ${x+12}-6" fill="none" ${L}/>`:''}`;
+return `<ellipse cy="4" rx="70" ry="9" fill="#0003"/><g class="body">
+${her?`<g transform="translate(0,-285)"><path d="M0-75C-85-75-70 20-78 130Q-45 150-30 110H30Q45 150 78 130C70 20 85-75 0-75Z" fill="${hair}" ${L}/></g>`:''}
+<path d="M-34-100L-40-8h30L0-80 10-8h30L34-100Z" fill="#587fb0" ${L}/><path d="M-42-8h34v12h-40ZM8-8h34l6 12H8Z" fill="#fff4e0" ${L}/>
+<path d="M-42-220Q0-238 42-220L48-92Q0-82-48-92Z" fill="${top}" ${L}/>${her?`<path d="${HEART}" transform="translate(0,-160) scale(1.2)" fill="#fff" ${L}/>`:'<path d="M-14-222L-6-180M14-222L6-180" stroke="#fff" stroke-width="3"/>'}
+${limb(-48,top,'a')}${limb(48,top,'b')}
+<g transform="translate(0,-222)"><g class="head"><g transform="translate(0,-55)">
+<path d="M-52-10C-52-68 52-68 52-10C52 32 28 55 0 55S-52 32-52-10Z" fill="#fbdcc8" ${L}/>
+<g class="eyes">${eye(-22)}${eye(22)}</g><path class="shut" d="M-32 1q10-11 20 0M12 1q10-11 20 0" fill="none" ${L}/>
+<path d="M-9 31q9 8 18 0" fill="none" ${L}/><g fill="#f28b9b" opacity=".55"><ellipse cx="-34" cy="20" rx="11" ry="7"/><ellipse cx="34" cy="20" rx="11" ry="7"/></g>
+<path d="${her?'M-56 5C-64-50-30-72 8-68C48-66 64-40 56 12Q44-18 26-34Q0-8-40-8Q-52-6-56 5Z':'M-55 0Q-70-34-46-48Q-40-72-10-66Q10-82 32-64Q62-60 56-30Q70-14 54 6Q50-16 38-22L28-8L16-24L2-6L-10-22L-26-8L-34-24Q-52-18-55 0Z'}" fill="${hair}" ${L}/>
+<path d="M-24-54Q0-62 22-52" fill="none" stroke="#fff5" stroke-width="5"/></g></g></g></g>`}
+
+const tree=(x,y,s,c)=>`<path d="M${x} ${y-90*s}l${22*s} ${35*s}h${-10*s}l${22*s} ${35*s}h${-12*s}l${24*s} ${35*s}h${-92*s}l${24*s} ${-35*s}h${-12*s}l${22*s} ${-35*s}h${-10*s}Z" fill="${c}"/>`;
+const forest=(y,c)=>[...Array(11)].map((_,i)=>tree(i*40,y+(i%3)*18,1+(i%2)*.4,c)).join('');
+const scenesBg={
+room:`<path d="M0 0h400v700H0Z" fill="#3b3266"/><g ${L}><path d="M90 70h220v210H90Z" fill="#1e2450"/></g>${forest(280,'#141a3a').replace(/M(\d+)/g,(m,x)=>'M'+(90+x*.5))}<circle cx="260" cy="120" r="24" fill="#fff4c2"/><path d="M200 70v210M90 175h220" stroke="#fff4e0" stroke-width="9"/><path d="M50 60h60q-5 130 20 240H50ZM350 60h-60q5 130-20 240h80Z" fill="#6a4f93" ${L}/><path d="M0 500h400v200H0Z" fill="#564684" ${L}/>`,
+day:`<path d="M0 0h400v700H0Z" fill="#a9e4e1"/><circle cx="300" cy="110" r="55" fill="#fff1b8"/>${forest(390,'#6fae9c')}${forest(430,'#3f7d70')}<path d="M0 420h400v110H0Z" fill="#8fd3d6"/><path d="M0 510q200-40 400 0v190H0Z" fill="#9cc77e" ${L}/>`,
+sunset:`<path d="M0 0h400v700H0Z" fill="#f3c69c"/><circle cx="200" cy="200" r="75" fill="#ffdf9a"/>${forest(400,'#b9906f')}${forest(450,'#7d6753')}<path d="M0 470h400v230H0Z" fill="#c9805a" ${L}/><path d="M0 520h400M0 580h400" ${L} opacity=".5"/>`};
+
+let ac,mute=false,run=0;
+function note(f,d=.6){if(!ac||mute)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+const chime=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>note(f,1.4),i*130));
+addEventListener('pointerdown',()=>{const A=window.AudioContext||window.webkitAudioContext;if(!ac&&A)ac=new A;ac&&ac.resume()});
+$('#snd').onclick=e=>{mute=!mute;e.target.textContent=mute?'Звук выкл.':'Звук вкл.'};
+$('#again').onclick=()=>location.reload();
+
+for(const n of['him','her'])$('#'+n).innerHTML=doll(n==='her');
+const put=(n,x,y=610,pose='')=>{const e=$('#'+n);e.style.transform=`translate(${x}px,${y}px) scale(.95)`;e.setAttribute('class','doll '+n+' '+pose)};
+const bg=n=>$('#bg').innerHTML=scenesBg[n];
+const cap=t=>$('#cap').innerHTML=t.replace(/\*(.+?)\*/g,'<b>$1</b>');
+function ask(text,...opts){cap(text);const b=$('#btns');b.className='';b.innerHTML='';return new Promise(r=>opts.forEach((o,i)=>{const e=document.createElement('button');e.textContent=o;e.onclick=()=>{note(440+i*110);r(i)};b.append(e)}))}
+function hearts(n=14){for(let i=0;i<n;i++){const p=document.createElementNS('http://www.w3.org/2000/svg','g');p.innerHTML=`<path class="fly" d="${HEART}" fill="#fff" stroke="#2a1a24" stroke-width="2" style="animation-delay:${Math.random()*2}s"/>`;p.setAttribute('transform',`translate(${20+Math.random()*360},720)`);$('#fx').append(p);setTimeout(()=>p.remove(),8000)}}
+
+function code(){return new Promise(res=>{let v='';const b=$('#btns');const show=m=>cap((m||'Тут кое-что только для *тебя*')+'\n'+'●'.repeat(v.length)+'○'.repeat(4-v.length));b.className='pad';b.innerHTML='';[1,2,3,4,5,6,7,8,9,'⌫',0].forEach(k=>{const e=document.createElement('button');e.textContent=k;if(k===0)e.style.gridColumn='span 2';e.onclick=()=>{note(600,.15);v=k==='⌫'?v.slice(0,-1):v+k;if(v.length<4)return show();if(v==='1855'){chime();res()}else{v='';show('Не те цифры. Ещё раз')}};b.append(e)});show()})}
+
+function catchHearts(){return new Promise(res=>{let n=0;$('#btns').innerHTML='';const say=()=>cap(`Поймай *белые сердечки*\n${n} из 7`);const p=[[90,200],[300,300],[200,170],[100,320],[310,190],[200,290],[120,180]];const next=()=>{say();if(n===7){$('#front').innerHTML='';return res()}$('#front').innerHTML=`<g class="heart" transform="translate(${p[n]}) scale(2.6)" role="button" aria-label="Сердечко"><circle r="20" fill="transparent"/><path d="${HEART}" fill="#fff" stroke="#2a1a24" stroke-width="1.5"/></g>`;$('#front .heart').onclick=()=>{note(700+n*80);n++;next()}};next()})}
+
+Object.assign(scenesBg,{
+bus:`<path d="M0 0h400v700H0Z" fill="#c98f7d"/><path d="M30 120h340v260H30Z" fill="#a9e4e1" ${L}/><circle cx="290" cy="180" r="34" fill="#fff1b8"/>${forest(340,'#3f7d70')}<path d="M200 120v260" stroke="#c98f7d" stroke-width="16"/><path d="M60 420h130v200H60ZM210 420h130v200H210Z" fill="#4f7480" ${L}/><path d="M0 600h400v100H0Z" fill="#8d5f55"/>`,
+cafe:`<path d="M0 0h400v700H0Z" fill="#f6d7a8"/><path d="M30 130h340v220H30Z" fill="#bfe8e2" ${L}/>${forest(320,'#3f7d70')}<path d="M100 0v90M300 0v90" ${L}/><path d="M65 125l18-40h34l18 40ZM265 125l18-40h34l18 40Z" fill="#c8584e" ${L}/><path d="M0 520h400v180H0Z" fill="#b97a50" ${L}/>`,
+stars:`<path d="M0 0h400v700H0Z" fill="#222a55"/>${[...Array(40)].map((_,i)=>`<circle cx="${i*97%400}" cy="${i*61%360}" r="${1+i%3*.6}" fill="#fff"/>`).join('')}${forest(470,'#121733')}<path d="M0 500q200-40 400 0v200H0Z" fill="#2f4a55" ${L}/>`});
+const W={я:'Льонька',с:'Сашка'};
+async function talk(text){for(const line of text.trim().split('\n')){const[w,t]=line.split(': ');await ask((W[w]?`<i>${W[w]}</i>\n`:'')+(t||w),'Дальше')}}
+const pair=(a,b,pose='',pb=pose)=>{put('him',a,610,pose);put('her',b,610,pb)};
+const clearFront=()=>$('#front').innerHTML='';
+function opts(text,list,cls=''){cap(text);const b=$('#btns');b.className=cls;b.innerHTML='';return list.map(l=>{const e=document.createElement('button');e.textContent=l;b.append(e);return e})}
+function pick(text,items,good){return new Promise(res=>{let n=0;opts(text,items,'pad').forEach(e=>{const ok=good.includes(e.textContent);if(ok)e.dataset.ok=1;e.onclick=()=>{if(!ok){note(200);cap(text+'\n<b>Это точно не берём</b>');return}note(600+n*90);e.disabled=true;delete e.dataset.ok;if(++n===good.length)res()}})})}
+async function order(food){for(const len of[3,4,5]){const seq=[...Array(len)].map(()=>food[Math.random()*4|0]);await ask(`Запомни заказ:\n${seq.join(' ')}`,'Запомнил');await new Promise(res=>{let i=0;const go=()=>{const b=opts(`Повтори заказ: ${i} из ${len}`,food,'pad');b.forEach(e=>{if(e.textContent===seq[i])e.dataset.ok=1;e.onclick=()=>{if(e.textContent!==seq[i]){i=0;note(200);return go()}note(500+i*80);if(++i===len)return res();go()}})};go()})}}
+function memory(){return new Promise(res=>{const cards=['🤍','🌲','🖊️','🌙','🎧','🍪'];const deck=[...cards,...cards].sort(()=>Math.random()-.5);let open=null,lock=false,n=0;const b=opts('Найди все *пары*',deck.map(()=>'?'),'pad');b.forEach((e,i)=>{e.dataset.card=deck[i];e.onclick=()=>{if(lock||e.textContent!=='?')return;e.textContent=deck[i];note(500);if(!open){open=e;return}const o=open;open=null;if(o.dataset.card===e.dataset.card){chime();if(++n===6)setTimeout(res,600)}else{lock=true;setTimeout(()=>{o.textContent=e.textContent='?';lock=false},800)}}})})}
+function constellation(){return new Promise(res=>{const p=[[200,190],[150,145],[100,190],[125,260],[200,330],[275,260],[300,190],[250,145]];let n=0;opts('Соедини звёзды *по порядку*',[]);const draw=()=>{if(n===8){$('#front').innerHTML+=`<path d="M${p.join('L')}Z" fill="none" stroke="#fff" stroke-width="3"/>`;return setTimeout(res,1200)}$('#front').innerHTML=`<polyline points="${p.slice(0,n).join(' ')}" fill="none" stroke="#fff" stroke-width="3"/>`+p.map((q,i)=>`<g class="${i===n?'heart':''}" transform="translate(${q})"><circle r="17" fill="transparent"/><circle r="${i===n?10:6}" fill="${i<=n?'#ffd54a':'#fff'}"/><text y="-14" fill="#fff" text-anchor="middle" font-size="13">${i+1}</text></g>`).join('');const h=$('#front .heart');h.onclick=()=>{note(500+n*90);n++;draw()}};draw()})}
+
+const chapters=[
+async()=>{bg('room');put('him',-150);put('her',200);await code();hearts(8);
+await talk(`с: Час ночи... Кто вообще пишет в такое время?`);pair(115,285,'wave','');
+await talk(`я: Я. Не спишь?
+с: Уже нет. Спасибо тебе большое.
+я: Пожалуйста. Собирайся, утром уезжаем.
+с: Куда?
+я: Если скажу, это уже не сюрприз.
+с: А если не скажешь, я никуда не поеду.
+я: Поедешь. Ты любопытная.
+с: ...Допустим. Что с собой брать?`);
+await pick('Собери *рюкзак*: выбери 3 вещи',['🎧 Наушники','📚 Учебник','🧣 Плед','⏰ Будильник','🍪 Печенье','🧹 Веник'],['🎧 Наушники','🧣 Плед','🍪 Печенье']);
+await talk(`с: Учебник оставляем. Это принципиально.`)},
+async()=>{const r=await ask('<i>Как поедем?</i>','🚌 Автобусом','🚆 Поездом','🚶 Пешком');F.ride=r;
+bg(r===2?'day':'bus');pair(130,270);
+await talk([`с: Автобус. Чур я у окна.
+я: Ты всегда у окна.
+с: Потому что ты всегда уступаешь.`,`с: Поезд! А чай в подстаканнике будет?
+я: Всё будет.
+с: Ты уже и за чай заплатил, да?
+я: ...Может быть.`,`с: Пешком? Ты серьёзно?
+я: Полезно для здоровья.
+с: Устану, понесёшь.
+я: Это и был план.`][r]);
+pair(142,258,'','kiss');const a=await ask(r===2?'<i>Сашка говорит, что устала</i>':'<i>Сашка положила голову тебе на плечо</i>',r===2?'Понести рюкзак':'Не шевелиться','Щёлкнуть по носу');F.tease=a;
+await talk(a?`с: Эй! Я тебе это припомню.`:`с: Вот за это я тебя и терплю.`)},
+async()=>{const d=await ask('<i>Развилка. Куда свернём?</i>','К озеру','В лес на пикник');F.place=d;bg(d?'sunset':'day');pair(125,275);
+if(d){await talk(`с: Пикник? И плед пригодился.
+я: Найди нам по паре всего, что я взял.
+с: А ты?
+я: Буду красиво сидеть.`);await memory()}else{await talk(`с: Озеро! Только где моя ручка?
+я: Отдам, если поймаешь все сердечки.`);pair(70,330,'','happy');await catchHearts();clearFront()}
+pair(132,268,'hold');await talk(`с: Ладно, зачёт. Я проголодалась.`)},
+async()=>{bg('cafe');pair(120,280);const f=await ask('<i>Что закажем?</i>','🍕 Пицца','🍣 Суши','🍰 Десерты');F.food=f;
+await talk(`я: Я запомню весь заказ.\nс: Ну-ну.`);await order([['🍕','🥤','🧀','🍟'],['🍣','🍤','🥢','🍵'],['🍰','🍪','🍓','☕']][f]);
+await talk(`с: Принесли счёт. Даже не смотри на него.
+я: Я и не смотрю. Я уже достаю карту.
+с: Опять?! Ты всегда за меня платишь!
+я: И буду.
+с: Сегодня плачу я.`);
+let b=await ask('<i>Спор о счёте. Что делаешь?</i>','Схватить счёт первым','Дать ей заплатить','Предложить пополам');
+if(b===0){if(await duel()){F.bill=0;await talk(`с: Так нечестно, у тебя руки длиннее!\nя: Оплачено.`)}else{F.bill=1;await talk(`с: ХА! Успела. Запомни этот день.`)}}
+else if(b===1){F.bill=1;await talk(`с: Что? Даже спорить не будешь?\nя: Сегодня твоя взяла.\nс: Ты не заболел?`)}else{F.bill=2;await talk(`с: Пополам... Ладно. Но чай с меня.\nя: Тогда десерт с меня.\nс: Это уже не пополам!`)}},
+async()=>{bg('day');pair(130,270);await talk(`я: У меня для тебя кое-что есть.
+с: Только не говори, что опять подарок.
+я: Маленький.
+с: Ты так говоришь каждый раз.`);
+const g=await ask('<i>Что ты достаёшь?</i>','🤍 Кулон-сердечко','🧸 Плюшевого мишку','🖊️ Ту самую ручку');F.gift=g;pair(150,250,'happy');chime();
+await talk([`с: Белое сердечко... Ну всё, ругаться не могу.`,`с: Он будет спать со мной. Тебе придётся подвинуться.`,`с: МОЯ РУЧКА! Ты всё это время носил её с собой?\nя: Да.\nс: Это лучший подарок. И бесплатный, заметь.`][g])},
+async()=>{bg('stars');const e=await ask('<i>Стемнело. Что дальше?</i>','Собрать созвездие','Танцевать');
+if(e){pair(165,235,'hug');await talk(`с: Тут же нет музыки.\nя: Напевай.\nс: Наступишь на ногу, угощаешь.\nя: Я и так угощаю.`)}else{put('him',-150);put('her',470);await constellation();clearFront()}
+pair(132,268,'hold');while(await ask('с: А какие у меня глаза?','Серые','Голубые','Карие'))await talk(`с: Подумай ещё. Хорошо подумай.`);
+await talk(`я: Серые. Самые красивые.\nс: А у тебя зелёные. Я тоже смотрю.`)},
+async()=>{bg('sunset');const end=F.gift===2&&F.bill===2?3:F.bill||0;
+const E=[['Концовка «Счёт закрыт»',`с: Спорить с тобой бесполезно. Но в следующий раз плачу я.\nя: Посмотрим.`,'hug happy','hug happy'],['Концовка «Её победа»',`с: Сегодня я тебя угостила. Привыкай.\nя: Привыкать не буду. Но было приятно.`,'happy','kiss happy'],['Концовка «Ничья»',`с: Пополам оказалось не так плохо.\nя: Главное, что вдвоём.`,'hold happy','hold happy'],['Тайная концовка «Ручка вернулась»',`с: Счёт пополам и ручка у меня. Идеальный день.\nя: Тогда повторим?\nс: Каждый раз.`,'hug happy','kiss happy']][end];
+pair(end===2?132:160,end===2?268:240,E[2],E[3]);chime();hearts();await talk(`с: <b>${E[0]}</b>\n`.replace('с: ','')+E[1]);
+await ask('<i>Остался последний сюрприз</i>','Открыть сюрприз');pair(150,250,'hug happy');chime();hearts(30);
+await ask('Спасибо тебе за каждый момент, за твою улыбку и за твои невероятные *серые глаза*.\nЯ люблю тебя так же сильно, как и в самый первый день.\n*Твой Льонька ♡*','Дальше');
+await ask('Всего *4 концовки*','Пройти по-другому');store(0);location.reload()}];
+function duel(){return new Promise(res=>{let n=0,t=7;const[b]=opts('',['ХВАТАЙ СЧЁТ!']);const say=()=>cap(`Жми быстрее!\n*${n} из 15*   ⏱ ${t}`);say();b.dataset.ok=1;const id=setInterval(()=>{if(--t<=0){clearInterval(id);res(false)}else say()},1000);b.onclick=()=>{note(300+n*40,.1);say();if(++n>=15){clearInterval(id);res(true)}}})}
+const F=(()=>{try{return JSON.parse(localStorage.getItem('sasha-f'))||{}}catch(e){return{}}})();
+const KEY='sasha-v2';const store=v=>{try{if(v===undefined)return +localStorage.getItem(KEY)||0;localStorage.setItem(KEY,v);localStorage.setItem('sasha-f',JSON.stringify(F))}catch(e){return 0}};
+$('#again').onclick=()=>{store(0);location.reload()};
+(async()=>{if(store()&&await ask('Продолжим с того же места?','Продолжить','С начала'))store(0);for(let i=store();i<chapters.length;i++){store(i);clearFront();await chapters[i]()}})();
+</script></body></html>
